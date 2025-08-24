@@ -1,6 +1,43 @@
-
+import { createInitializeMint2Instruction, getMinimumBalanceForRentExemptMint, MINT_SIZE, TOKEN_PROGRAM_ID } from "@solana/spl-token"
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { Keypair, SystemProgram, Transaction } from "@solana/web3.js";
 export function TokenLaunchpad() {
-    return  <div style={{
+    const { connection } = useConnection()
+    const wallet = useWallet()
+
+    async function createToken() {
+        const name = document.getElementById("name").value;
+        const symbol = document.getElementById("symbol").value;
+        const imageUrl = document.getElementById("imageUrl").value;
+        const initialSupply = document.getElementById("initialSupply").value;
+
+
+        const lamports = await getMinimumBalanceForRentExemptMint(connection);
+        const keypair = Keypair.generate();
+        const transaction = new Transaction().add(
+            SystemProgram.createAccount({
+                fromPubkey: wallet.publicKey,
+                newAccountPubkey: keypair.publicKey,
+                space: MINT_SIZE,
+                lamports,
+                programId: TOKEN_PROGRAM_ID
+            }),
+
+            createInitializeMint2Instruction(keypair.publicKey, 6, wallet.publicKey, wallet.publicKey, TOKEN_PROGRAM_ID)
+        );
+
+        const recentBlockHash = await connection.getLatestBlockhash();
+
+        transaction.recentBlockhash = recentBlockHash.blockhash;
+        transaction.feePayer = wallet.publicKey;
+
+        transaction.partialSign(keypair);
+        const response = await wallet.sendTransaction(transaction, connection);
+        console.log(response);
+
+    }
+
+    return <div style={{
         height: '100vh',
         display: 'flex',
         justifyContent: 'center',
@@ -8,10 +45,10 @@ export function TokenLaunchpad() {
         flexDirection: 'column'
     }}>
         <h1>Solana Token Launchpad</h1>
-        <input className='inputText' type='text' placeholder='Name'></input> <br />
-        <input className='inputText' type='text' placeholder='Symbol'></input> <br />
-        <input className='inputText' type='text' placeholder='Image URL'></input> <br />
-        <input className='inputText' type='text' placeholder='Initial Supply'></input> <br />
-        <button className='btn'>Create a token</button>
+        <input className='inputText' id="name" type='text' placeholder='Name'></input> <br />
+        <input className='inputText' id="symbol" type='text' placeholder='Symbol'></input> <br />
+        <input className='inputText' id="imageUrl" type='text' placeholder='Image URL'></input> <br />
+        <input className='inputText' id="initialSupply" type='text' placeholder='Initial Supply'></input> <br />
+        <button onClick={createToken}>Create a token</button>
     </div>
 }
